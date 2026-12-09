@@ -705,9 +705,7 @@
         '';
 
         home.activation.installNvChad = lib.hm.dag.entryAfter ["linkGeneration"] ''
-          if [ -d "$HOME/.config/nvim" ] && [ ! -L "$HOME/.config/nvim" ]; then
-            mv "$HOME/.config/nvim" "$HOME/.config/nvim_$(date +%Y_%m_%d_%H_%M_%S).bak"
-          fi
+          rm -rf "$HOME/.config/nvim"
           mkdir -p "$HOME/.config/nvim"
           cp -rL ${nvchadPkg}/config/. "$HOME/.config/nvim/"
           find "$HOME/.config/nvim" -type d -exec chmod 755 {} \;

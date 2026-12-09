@@ -49,7 +49,7 @@ All five are `entryAfter ["linkGeneration"]` so they run after symlinks are in p
 - `syncOpencodeConfig` — overwrites `~/.config/opencode/{opencode.jsonc, oh-my-opencode-slim.jsonc, AGENTS.md, skills/}` from the fornax derivation on every switch. The repo is the source of truth; local edits there are wiped. Anything else under `~/.config/opencode/` is left alone.
 - `setupNpm` — replaces `~/.npmrc` with one pinning `prefix` and `global-prefix` to `~/.cache/npm/global`. Required for `npm i -g` under Nix's read-only `nodejs`.
 - `setupCliamp` — overwrites `~/.config/cliamp/config.toml` from the repo on every switch (`rm -f` first so a stale symlink is never written through; safe even with the cliamp daemon running since it only reads the config at startup). Because cliamp stores runtime state (shuffle, etc.) inside this file, a `home-manager switch` resets it to the repo value.
-- `installNvChad` — destructive: if `~/.config/nvim` exists as a real directory, it is renamed to `~/.config/nvim_<timestamp>.bak`; then the NvChad config from the freshly built `nvchadPkg` is copied in. Don't rely on pre-existing nvim config surviving a `home-manager switch`.
+- `installNvChad` — replaces `~/.config/nvim` with the config from the freshly built `nvchadPkg` on every switch. Local edits are discarded, and no timestamp backups are kept; use Home Manager generations to roll back.
 
 ## Adding a Tool / Function / Skill
 
