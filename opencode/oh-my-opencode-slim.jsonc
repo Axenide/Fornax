@@ -28,6 +28,33 @@
         "variant": "low",
         "skills": []
       }
+    },
+    "openai-small": {
+      "orchestrator": {
+        "model": "openai/gpt-6-luna",
+        "variant": "medium",
+        "skills": ["*"]
+      },
+      "oracle": {
+        "model": "openai/gpt-6-luna",
+        "variant": "high",
+        "skills": ["simplify"]
+      },
+      "explorer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "low",
+        "skills": []
+      },
+      "designer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "medium",
+        "skills": []
+      },
+      "fixer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "low",
+        "skills": []
+      }
     }
   }
 }
