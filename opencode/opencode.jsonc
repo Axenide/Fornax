@@ -75,5 +75,8 @@
   "permission": "allow",
   "lsp": true,
   "instructions": ["./AGENTS.md"],
-  "plugins": ["git+https://github.com/Axenide/opencode-browser-annotation-plugin.git#main"]
+  "plugins": [
+    "git+https://github.com/Axenide/opencode-browser-annotation-plugin.git#main",
+    "oh-my-opencode-slim@latest"
+  ]
 }

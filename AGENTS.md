@@ -12,7 +12,7 @@ Global agent rules (commit style, branch safety, comments policy, language) live
 
 ## Layout
 
-- `flake.nix` — outputs. `homeManagerModules.default` wires fish, tmux, NvChad, the opencode binary, the `xdg.configFile` symlinks, bun, the five activation hooks, and the `agent-skills-nix` Home Manager module. Also pins the flake inputs for the local and remote skills.
+- `flake.nix` — outputs. `homeManagerModules.default` wires fish, tmux, NvChad, the opencode binary and configuration, the `xdg.configFile` symlinks, bun, the five activation hooks, and the `agent-skills-nix` Home Manager module. Also pins the flake inputs for the local and remote skills.
 - `lib/default.nix` — pure config: `configPaths`, `extraPackages`, `toolingPackages`, `tmuxPlugins`, `nvchadConfig`, `secretsFile`.
 - `fish/` — config files (`config.fish`, `aliases.fish`, `env.fish`, `ffmpeg.fish`, `conf.d/`). The secrets helpers (`restore-secrets`, `update-secrets`, `restore-backup-secrets`, `clean-secrets`, `shred-secrets`) and other functions are defined inline in `flake.nix` under `programs.fish.functions`. `fish_plugins` only declares `jorgebucaran/fisher` (the plugin manager; no plugins installed by fornax).
 - `tmux/tmux.conf` + `tmux/minimal.conf` — concatenated at build time into `programs.tmux.extraConfig`.
@@ -20,7 +20,7 @@ Global agent rules (commit style, branch safety, comments policy, language) live
 - `btop/btop.conf` — symlinked to `~/.config/btop/btop.conf` by `xdg.configFile`.
 - `cliamp/config.toml` — NOT managed by `xdg.configFile`. cliamp rewrites `config.toml` in place to persist runtime state (shuffle toggle, etc.), which fails against a read-only store symlink. The `setupCliamp` activation hook copies it from the repo to `~/.config/cliamp/config.toml` (regular, writable file) on every switch instead.
 - Starship config is declared via `programs.starship` in `flake.nix` (home-manager's `modules/programs/starship.nix`): `settings` is the Nix attrset serialized to `~/.config/starship.toml`, and `enableFishIntegration = true` injects `starship init fish | source` into `fish.interactiveShellInit` (replaces the manual line previously in `fish/config.fish`).
-- `opencode/` — OpenCode CLI config bundle (config, global rules, own `.gitignore`).
+- `opencode/` — OpenCode CLI config bundle (host config, Slim preset, global rules, own `.gitignore`).
 - `skills/` — local OpenCode skills, materialized to `~/.config/opencode/skills/` on every switch via `agent-skills-nix`. Current entries: `bubbletea-go-tui-builder`, `rust-gtk4-expert`. Remote skills come from the pinned `cloudflare-skills` flake input (`cloudflare/skills`; enabled: `cloudflare`, `wrangler`, `workers-best-practices`).
 - Root `.gitignore` only ignores `result` / `result-*` (Nix build symlinks). Don't add generated Nix store paths to commits.
 
@@ -46,7 +46,7 @@ Three outputs, all system-conditional on `["x86_64-linux" "aarch64-linux"]`:
 All five are `entryAfter ["linkGeneration"]` so they run after symlinks are in place:
 
 - `refreshTmux` — non-destructive: if a tmux server is alive, updates `default-shell` + global `SHELL` to the new fish and re-sources `~/.config/tmux/tmux.conf`. Existing panes are left untouched.
-- `syncOpencodeConfig` — overwrites `~/.config/opencode/{opencode.json, AGENTS.md, skills/}` from the fornax derivation on every switch. The repo is the source of truth; local edits there are wiped. Anything else under `~/.config/opencode/` is left alone.
+- `syncOpencodeConfig` — overwrites `~/.config/opencode/{opencode.jsonc, oh-my-opencode-slim.jsonc, AGENTS.md, skills/}` from the fornax derivation on every switch. The repo is the source of truth; local edits there are wiped. Anything else under `~/.config/opencode/` is left alone.
 - `setupNpm` — replaces `~/.npmrc` with one pinning `prefix` and `global-prefix` to `~/.cache/npm/global`. Required for `npm i -g` under Nix's read-only `nodejs`.
 - `setupCliamp` — overwrites `~/.config/cliamp/config.toml` from the repo on every switch (`rm -f` first so a stale symlink is never written through; safe even with the cliamp daemon running since it only reads the config at startup). Because cliamp stores runtime state (shuffle, etc.) inside this file, a `home-manager switch` resets it to the repo value.
 - `installNvChad` — destructive: if `~/.config/nvim` exists as a real directory, it is renamed to `~/.config/nvim_<timestamp>.bak`; then the NvChad config from the freshly built `nvchadPkg` is copied in. Don't rely on pre-existing nvim config surviving a `home-manager switch`.
@@ -91,13 +91,15 @@ NvChad v2.5 (`nvim/nvchad-starter/init.lua` pins `branch = "v2.5"`). Format Lua 
 
 ## OpenCode Sub-bundle
 
-`opencode/opencode.json` enables remote MCP servers `context7`, `deepwiki`, `gitmcp`, `excalidraw`, the five Cloudflare ones (`cloudflare`, `cloudflare-docs`, `cloudflare-bindings`, `cloudflare-builds`, `cloudflare-observability` — first use of the account-scoped ones triggers OAuth via `opencode mcp auth cloudflare`), plus local `nixos` (backed by `mcp-nixos` from nixpkgs) and `blender` (backed by `packages.<system>.blender-mcp`, built from the `blender-mcp` flake input). `permission: "allow"` (all tool calls auto-approved — be careful), `lsp: true`, `instructions: ["./AGENTS.md"]` (loads the global rules file into every OpenCode session).
+`opencode/opencode.jsonc` enables remote MCP servers `context7`, `deepwiki`, `gitmcp`, `excalidraw`, the five Cloudflare ones (`cloudflare`, `cloudflare-docs`, `cloudflare-bindings`, `cloudflare-builds`, `cloudflare-observability` — first use of the account-scoped ones triggers OAuth via `opencode mcp auth cloudflare`), plus local `nixos` (backed by `mcp-nixos` from nixpkgs) and `blender` (backed by `packages.<system>.blender-mcp`, built from the `blender-mcp` flake input). It also loads the browser annotation plugin and `oh-my-opencode-slim@latest`. `permission: "allow"` (all tool calls auto-approved — be careful), `lsp: true`, `instructions: ["./AGENTS.md"]` (loads the global rules file into every OpenCode session).
+
+`opencode/oh-my-opencode-slim.jsonc` selects Slim's OpenAI preset using the available `openai/gpt-6.2-sol` and `openai/gpt-6-luna` models. Slim requires OpenCode 2.4.3 or newer. `flake.nix` pins the `opencode2` package to 2.4.6 using the official platform tarballs and their hashes.
 
 Materialization:
-- The derivation `${opencodeXdg}/opencode/` (built inside `homeManagerModules.default`) combines `opencode/opencode.json` and `opencode/AGENTS.md`.
+- The derivation `${opencodeXdg}/opencode/` (built inside `homeManagerModules.default`) combines `opencode/opencode.jsonc`, `opencode/oh-my-opencode-slim.jsonc` and `opencode/AGENTS.md`.
 - The `agent-skills` Home Manager module materializes skills from the bundle into `~/.config/opencode/skills/` via its own activation hook (`agent-skills`), which runs after `writeBoundary` and `--delete`s via rsync on every switch.
-- The `syncOpencodeConfig` hook overwrites `~/.config/opencode/{opencode.json, AGENTS.md}` from that derivation on every switch. The skills directory is left to `agent-skills` and other `~/.config/opencode/` content is untouched.
-- The `opencode` binary is installed at `~/.nix-profile/bin/opencode` via `home.packages` from `packages.<system>.opencode` of the `llm-agents` flake input (`github:numtide/llm-agents.nix` — prebuilt upstream binary with Nix-specific wrappers: `fzf`/`ripgrep` on PATH, `libstdc++` for the `@parcel/watcher` addon; auto-updated daily by numtide's bot). opencode auto-discovers `~/.config/opencode/opencode.json` via `$XDG_CONFIG_HOME`. The local `mcp-nixos` MCP server is reached because `mcp-nixos` is in `extraPackages` (already on PATH for the binary to spawn).
+- The `syncOpencodeConfig` hook overwrites `~/.config/opencode/{opencode.jsonc, oh-my-opencode-slim.jsonc, AGENTS.md}` from that derivation on every switch. The skills directory is left to `agent-skills` and other `~/.config/opencode/` content is untouched.
+- The `opencode` binary is installed at `~/.nix-profile/bin/opencode` via `home.packages` from `packages.<system>.opencode2` of the `llm-agents` flake input, with the version and source overridden in `flake.nix` to meet Slim's host requirement. The package retains its Nix runtime wrappers for `ripgrep`, `libstdc++`, Wayland and XCB. OpenCode auto-discovers `~/.config/opencode/opencode.jsonc` via `$XDG_CONFIG_HOME`. The local `mcp-nixos` MCP server is reached because `mcp-nixos` is in `extraPackages` (already on PATH for the binary to spawn).
 
 - To bump: `nix flake update llm-agents` (its bot tracks upstream releases daily).
 ## Verify After Edits

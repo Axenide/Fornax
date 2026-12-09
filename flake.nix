@@ -126,10 +126,28 @@
         mkdir -p $out/opencode
         cp -rL ${./opencode/opencode.jsonc} $out/opencode/opencode.jsonc
         cp -rL ${./opencode/AGENTS.md} $out/opencode/AGENTS.md
+        cp -rL ${./opencode/oh-my-opencode-slim.jsonc} $out/opencode/oh-my-opencode-slim.jsonc
         chmod -R u+w $out
       '';
 
-      opencode2Pkg = llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
+      opencode2Version = "2.4.6";
+      opencode2Target = builtins.getAttr pkgs.stdenv.hostPlatform.system {
+        x86_64-linux = {
+          platform = "linux-x64";
+          hash = "sha256-fqG7Mk8rmVOu8MR3/TTDIFn3PC6S7srAifkkNpFXTJU=";
+        };
+        aarch64-linux = {
+          platform = "linux-arm64";
+          hash = "sha256-qJHvz9oZG2kvJFbylafYpQgVYrg7ZEbCPYclsatNofk=";
+        };
+      };
+      opencode2Pkg = (llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2).overrideAttrs (_: {
+        version = opencode2Version;
+        src = pkgs.fetchurl {
+          url = "https://registry.npmjs.org/@opencode/cli-${opencode2Target.platform}/-/cli-${opencode2Target.platform}-${opencode2Version}.tgz";
+          hash = opencode2Target.hash;
+        };
+      });
       opencodePkg = pkgs.runCommand "opencode" {} ''
         mkdir -p $out/bin
         ln -s ${opencode2Pkg}/bin/opencode2 $out/bin/opencode
